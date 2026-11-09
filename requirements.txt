@@ -1,3 +1,4 @@
+joblib
 librosa
 matplotlib
 numpy
