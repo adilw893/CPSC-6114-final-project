@@ -1,7 +1,6 @@
 
 # TODO:
 #   look into feature importance
-#   plot confusion matrices
 #   consider micro-averages too (in addition to macro, if imbalanced classes)
 
 
@@ -11,12 +10,14 @@ import os
 import numpy as np
 import pandas as pd
 import joblib
+import matplotlib.pyplot as plt
 import time
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+from sklearn.metrics import accuracy_score, ConfusionMatrixDisplay, precision_score, recall_score, f1_score
 
 # Declare files/folders
 processed_dir = "data/processed/"
-model_dir = "models/"
+model_dir = "models/sample/"
+plot_dir = "plots/"
 
 def main():
 
@@ -73,6 +74,18 @@ def main():
             "Test F1-Score": f"{f1_test:.4f}",
             "Prediction Speed": f"{pred_time:.4f}"
         })
+
+        # Produce confusion matrix
+        ConfusionMatrixDisplay.from_predictions(
+            y_test,
+            y_pred_test,
+            labels=[0, 1, 2],
+            colorbar=False
+        )
+
+        # Save image
+        plot_path = os.path.join(plot_dir, f"confusion_matrix_{name.replace(' ', '_').lower()}.png")
+        plt.savefig(plot_path)
 
     # Print out results
     results_df = pd.DataFrame(results)
