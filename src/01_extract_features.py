@@ -4,12 +4,13 @@ import os
 import librosa
 import numpy as np
 import pandas as pd
+import subprocess
+import tempfile
 from tqdm import tqdm
 
 # Declare files/folders
-# TODO: update for real data instead of ESC placeholders
-meta_file = "data/sample/ESC-50-master/meta/esc50.csv"
-audio_dir = "data/sample/ESC-50-master/audio/"
+meta_file = "data/raw/metadata.csv" # TODO: populate this file with class labels
+audio_dir = "data/raw/"
 output_dir = "data/processed/"
 output_file = os.path.join(output_dir, "features.csv")
 
@@ -25,8 +26,38 @@ def aggregate_feature(feature_array, feature_name):
 # Feature extraction function
 def extract_features(file_path):
 
-    # Load file
-    y, sr = librosa.load(file_path, sr=22050, duration=5.0)
+    # Make temporary file path for .mov to .wav conversion
+    fd, wav_path = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
+
+    # Run ffmpeg conversion as a terminal subprocess
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", # need to have ffmpeg installed
+                "-y", # allow overwrite of temp file
+                "-i", file_path, # input
+                # TODO: adjust these as needed
+                #       could also add to metadata file for file-specific variations instead of hardcoding
+                "-ss", "0", # start time (0 seconds)
+                "-t", "5", # length (5 seconds)
+                "-ac", "1", # mono
+                "-ar", "22050", # sampling rate
+                "-vn", # drop video track
+                wav_path, # output
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+        # Load file
+        y, sr = librosa.load(wav_path, sr=22050)
+
+    # Clean up temp file
+    finally:
+        if os.path.exists(wav_path):
+            os.remove(wav_path)
 
     # Extract features
     mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13)
