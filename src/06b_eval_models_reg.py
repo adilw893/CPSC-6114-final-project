@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import joblib
 import time
+from sklearn.dummy import DummyRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 # Declare files/folders
@@ -68,6 +69,38 @@ def main():
             "Test R2": f"{r2_test:.4f}",
             "Prediction Speed": f"{pred_time:.4f}"
         })
+
+
+    # Add dummy model for baseline
+    dummy = DummyRegressor(strategy="mean")
+    dummy.fit(X_train, y_train)
+
+    # Dummy - generate predictions (and measure inference time)
+    y_pred_train = dummy.predict(X_train)
+    start = time.perf_counter()
+    y_pred_test = dummy.predict(X_test)
+    stop = time.perf_counter()
+    pred_time = stop - start
+
+    # Dummy - evaluation metrics
+    rmse_train = np.sqrt(mean_squared_error(y_train, y_pred_train))
+    rmse_test = np.sqrt(mean_squared_error(y_test, y_pred_test))
+    mae_train = mean_absolute_error(y_train, y_pred_train)
+    mae_test = mean_absolute_error(y_test, y_pred_test)
+    r2_train = r2_score(y_train, y_pred_train)
+    r2_test = r2_score(y_test, y_pred_test)
+
+    # Dummy - store results
+    results.append({
+        "Model": "Baseline (mean)",
+        "Train RMSE": f"{rmse_train:.4f}",
+        "Test RMSE": f"{rmse_test:.4f}",
+        "Train MAE": f"{mae_train:.4f}",
+        "Test MAE": f"{mae_test:.4f}",
+        "Train R2": f"{r2_train:.4f}",
+        "Test R2": f"{r2_test:.4f}",
+        "Prediction Speed": f"{pred_time:.4f}"
+    })
 
     # Print out results
     results_df = pd.DataFrame(results)
