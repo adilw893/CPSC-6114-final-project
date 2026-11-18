@@ -1,8 +1,10 @@
+gtts
 joblib
 librosa
 matplotlib
 numpy
 pandas
 scikit-learn
+streamlit
 tqdm
 xgboost
