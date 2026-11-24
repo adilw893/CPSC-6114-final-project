@@ -1,4 +1,11 @@
-venv/
-/data/
-/models/
+
+data/*
+!data/raw/
+data/raw/*
+!data/raw/metadata.csv
+
+models/
+
 plots/
+
+venv/

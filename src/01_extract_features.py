@@ -24,7 +24,7 @@ def aggregate_feature(feature_array, feature_name):
     }
 
 # Feature extraction function
-def extract_features(file_path):
+def extract_features(file_path, start_time, stop_time):
 
     # Make temporary file path for .mov to .wav conversion
     fd, wav_path = tempfile.mkstemp(suffix=".wav")
@@ -37,10 +37,8 @@ def extract_features(file_path):
                 "ffmpeg", # need to have ffmpeg installed
                 "-y", # allow overwrite of temp file
                 "-i", file_path, # input
-                # TODO: adjust these as needed
-                #       could also add to metadata file for file-specific variations instead of hardcoding
-                "-ss", "0", # start time (0 seconds)
-                "-t", "5", # length (5 seconds)
+                "-ss", str(start_time), # start time (from metadata)
+                "-t", str(stop_time - start_time), # length (from metadata)
                 "-ac", "1", # mono
                 "-ar", "22050", # sampling rate
                 "-vn", # drop video track
@@ -93,9 +91,11 @@ def main():
     for index, row in tqdm(meta_df.iterrows(), total=len(meta_df)):
         file_name = row['filename']
         file_path = os.path.join(audio_dir, file_name)
+        start_time = row['starttime']
+        stop_time = row['stoptime']
 
         # Perform feature extraction
-        file_features = extract_features(file_path)
+        file_features = extract_features(file_path, start_time, stop_time)
 
         # Add target variable from metadata
         file_features['target'] = row['target']
