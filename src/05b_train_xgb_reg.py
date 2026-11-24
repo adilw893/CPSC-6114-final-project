@@ -22,9 +22,9 @@ def main():
 
     # Hyperparameter grid
     param_grid = {
-        'n_estimators': [100, 300, 500],
+        'n_estimators': [100, 300, 500, 700],
         'max_depth': [3, 5, 7],
-        'learning_rate': [0.01, 0.1, 0.2]
+        'learning_rate': [0.001, 0.005, 0.01, 0.1, 0.2]
     }
 
     # Cross-validation
