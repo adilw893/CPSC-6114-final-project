@@ -22,8 +22,8 @@ def main():
 
     # Hyperparameter grid
     param_grid = {
-        'hidden_layer_sizes': [(100,), (100, 50), (256, 128)],
-        'alpha': [0.001, 0.01, 0.1],
+        'hidden_layer_sizes': [(100,), (100, 50), (256, 128), (512, 256)],
+        'alpha': [0.001, 0.01, 0.1, 0.2, 0.3, 0.4, 0.5],
         'learning_rate_init': [0.001, 0.003, 0.01, 0.03]
     }
 
