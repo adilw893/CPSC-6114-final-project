@@ -1,21 +1,141 @@
 # TODO:
 
-#   Jitha Priya - make simple Streamlit UI (header, introductory text, user instructions - i.e., upload file or record sound)
-#   Jitha Priya - ingest new data - both file upload and live recording options (Streamlit supports - file_uploader and audio_input functions)
-
 #   Andrew - perform feature extraction (copy in same logic as data preprocessing scripts)
 #   Andrew - load in ultimately selected model (can use placeholder for now just to get functionality down)
 #   Andrew - use model to make prediction on new data
 
-#   Jitha Priya - communicate prediction - printed as well as spoken (Google text-to-speech) - for now just have it say "Test Prediction"
-
 #   TBD - produce some sort of data viz - TBD, Andrew to think about more what we want to display
 
+
+
+# Import packages
 import base64
 import io
-from pathlib import Path
+import joblib
+import librosa
+import numpy as np
+import os
+import pandas as pd
 import streamlit as st
+import subprocess
+import tempfile
 from gtts import gTTS
+from pathlib import Path
+
+# Declare files/folders
+model_dir = "models/"
+scaler_file = os.path.join(model_dir, "scaler_cls.pkl")
+model_file = os.path.join(model_dir, "mlp_model_cls.pkl")
+
+##########################################################
+# PERFORM THE EXACT SAME FEATURE EXTRACTION AS 01 SCRIPT #
+##########################################################
+
+# Aggregation function
+def aggregate_feature(feature_array, feature_name):
+    return {
+        f"{feature_name}_mean": np.mean(feature_array),
+        f"{feature_name}_std": np.std(feature_array),
+        f"{feature_name}_p95": np.percentile(feature_array, 95),
+        f"{feature_name}_p05": np.percentile(feature_array, 5)
+    }
+
+# Feature extraction function
+def extract_features(uploaded_audio):
+
+    # Make temporary file path for uploaded audio
+    suffix = Path(getattr(uploaded_audio, "name", "audio.wav")).suffix or ".wav"
+    fd, tmp_path = tempfile.mkstemp(suffix=suffix)
+    os.close(fd)
+    wav_path = None
+
+    # Load file (additionally converting .mov to wav if needed)
+    try:
+        with open(tmp_path, "wb") as handle:
+            handle.write(uploaded_audio.getvalue())
+
+        load_path = tmp_path
+
+        # Run ffmpeg conversion as a terminal subprocess (for video files)
+        if suffix.lower() == ".mov":
+            fd_wav, wav_path = tempfile.mkstemp(suffix=".wav")
+            os.close(fd_wav)
+            subprocess.run(
+                [
+                    "ffmpeg", # need to have ffmpeg installed
+                    "-y", # allow overwrite of temp file
+                    "-i", tmp_path, # input
+                    "-ac", "1", # mono
+                    "-ar", "22050", # sampling rate
+                    "-vn", # drop video track
+                    wav_path, # output
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            load_path = wav_path
+
+        # Load file
+        y, sr = librosa.load(load_path, sr=22050)
+
+    # Clean up temp files
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        if wav_path and os.path.exists(wav_path):
+            os.remove(wav_path)
+
+    # Extract features
+    mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13)
+    spec_centroid = librosa.feature.spectral_centroid(y=y, sr=sr)
+    spec_bandwidth = librosa.feature.spectral_bandwidth(y=y, sr=sr)
+    spec_rolloff = librosa.feature.spectral_rolloff(y=y, sr=sr)
+    zcr = librosa.feature.zero_crossing_rate(y)
+    rms = librosa.feature.rms(y=y)
+
+    features = {}
+
+    # Perform aggregations
+    for i in range(13):
+        features.update(aggregate_feature(mfcc[i], f'mfcc_{i+1}'))
+
+    features.update(aggregate_feature(spec_centroid, 'spec_centroid'))
+    features.update(aggregate_feature(spec_bandwidth, 'spec_bandwidth'))
+    features.update(aggregate_feature(spec_rolloff, 'spec_rolloff'))
+    features.update(aggregate_feature(zcr, 'zcr'))
+    features.update(aggregate_feature(rms, 'rms'))
+    
+    return features
+
+# Load model and scaler files (cache for speed)
+@st.cache_resource
+def load_classifier():
+
+    model = joblib.load(model_file)
+    scaler = joblib.load(scaler_file)
+
+    return model, scaler
+
+# Prediction labels
+class_labels = {
+    0: "No fizz",
+    1: "Low fizz",
+    2: "High fizz"
+}
+
+# Generate prediction
+def predict_class(uploaded_audio, model, scaler):
+
+    # Extract features, convert to DF, scale
+    features = extract_features(uploaded_audio)
+    features_df = pd.DataFrame([features])
+    scaled_features = scaler.transform(features_df)
+
+    # Make prediction and return text label
+    prediction = model.predict(scaled_features)[0]
+    prediction_text = class_labels.get(int(prediction))
+    return prediction_text
 
 # --- Page Configuration ---
 st.set_page_config(
@@ -358,18 +478,21 @@ if st.session_state["input_mode"] == "record":
 elif st.session_state["input_mode"] == "upload":
     st.markdown("#### Upload Experiment Audio Clip")
     audio_data = st.file_uploader(
-        "Select an experiment audio file (.wav, .mp3, .ogg, .m4a):",
-        type=["wav", "mp3", "ogg", "m4a"],
+        "Select an experiment audio file (.wav, .mp3, .ogg, .m4a, .mov):",
+        type=["wav", "mp3", "ogg", "m4a", "mov"],
     )
 
 # --- 5. Communicate Prediction (Printed & Spoken) ---
 if audio_data is not None:
     st.markdown("**Captured Experiment Audio:**")
-    st.audio(audio_data)
+    if Path(audio_data.name).suffix.lower() == ".mov":
+        st.video(audio_data)
+    else:
+        st.audio(audio_data)
 
-    # TODO (Andrew): Extract audio features from `audio_data` and run ML model prediction
-    prediction_text = "Test Prediction"
-
+    model, scaler = load_classifier()
+    prediction_text = predict_class(audio_data, model, scaler)
+    
     st.markdown(
         f"""
         <div class="diagnostic-result-card">
