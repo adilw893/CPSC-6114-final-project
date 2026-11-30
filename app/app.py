@@ -1,12 +1,3 @@
-# TODO:
-
-#   Andrew - perform feature extraction (copy in same logic as data preprocessing scripts)
-#   Andrew - load in ultimately selected model (can use placeholder for now just to get functionality down)
-#   Andrew - use model to make prediction on new data
-
-#   TBD - produce some sort of data viz - TBD, Andrew to think about more what we want to display
-
-
 
 # Import packages
 import base64
